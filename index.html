@@ -101,6 +101,13 @@
       justify-content: space-between;
       align-items: center;
       margin-bottom: 12px;
+      gap: 8px;
+    }
+
+    .top-actions {
+      display: flex;
+      gap: 8px;
+      align-items: center;
     }
 
     .mode-badge {
@@ -118,7 +125,7 @@
       background-color: #d90429;
     }
 
-    .back-btn {
+    .back-btn, .sound-btn {
       background: transparent;
       border: 1px solid #555577;
       color: #c0c0d8;
@@ -128,9 +135,14 @@
       font-size: 0.85rem;
     }
 
-    .back-btn:hover {
+    .back-btn:hover, .sound-btn:hover {
       background-color: #2b2b40;
       color: #ffffff;
+    }
+
+    .sound-btn.muted {
+      border-color: #ff595e;
+      color: #ff9aa2;
     }
 
     #status {
@@ -218,7 +230,7 @@
       align-items: center;
       opacity: 0.3;
       transition: opacity 0.4s;
-      margin-bottom: 14px;
+      margin-bottom: 12px;
     }
 
     #target-box.active {
@@ -229,6 +241,55 @@
       font-size: 2.2rem;
       font-weight: bold;
       color: #ffbe0b;
+    }
+
+    /* ===== 解答例エリア ===== */
+    .answer-panel {
+      width: 100%;
+      background-color: #252538;
+      border: 1px solid #444466;
+      border-radius: 14px;
+      padding: 12px 16px;
+      margin-bottom: 14px;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      gap: 8px;
+    }
+
+    .answer-toggle-btn {
+      padding: 7px 16px;
+      font-size: 0.88rem;
+      font-weight: bold;
+      border: 1px solid #ffbe0b;
+      border-radius: 8px;
+      background-color: transparent;
+      color: #ffbe0b;
+      cursor: pointer;
+      transition: background-color 0.15s, color 0.15s;
+    }
+
+    .answer-toggle-btn:hover:not(:disabled) {
+      background-color: #ffbe0b;
+      color: #1e1e2f;
+    }
+
+    .answer-toggle-btn:disabled {
+      opacity: 0.4;
+      cursor: not-allowed;
+    }
+
+    #answer-display {
+      display: none;
+      font-size: 1.25rem;
+      font-weight: bold;
+      color: #90f1ef;
+      letter-spacing: 1px;
+      text-align: center;
+    }
+
+    #answer-display.visible {
+      display: block;
     }
 
     /* ===== タイマーエリア ===== */
@@ -457,7 +518,6 @@
       border-color: #ffbe0b;
     }
 
-    /* スピンボタン（上下矢印）を非表示にしてスッキリさせる */
     .score-input::-webkit-outer-spin-button,
     .score-input::-webkit-inner-spin-button {
       -webkit-appearance: none;
@@ -507,7 +567,10 @@
   <div id="game-screen" class="screen">
     <div class="top-bar">
       <div id="mode-badge" class="mode-badge coop">協力モード</div>
-      <button class="back-btn" onclick="backToMenu()">← モード選択</button>
+      <div class="top-actions">
+        <button id="sound-toggle-btn" class="sound-btn" onclick="toggleSound()">音: ON</button>
+        <button class="back-btn" onclick="backToMenu()">← モード選択</button>
+      </div>
     </div>
 
     <div id="status">準備中...</div>
@@ -525,6 +588,14 @@
     <div id="target-box">
       <div class="slots-label">作る数字（+ - × ÷ を各1回使用）</div>
       <div id="target-value">?</div>
+    </div>
+
+    <!-- 解答例エリア -->
+    <div class="answer-panel">
+      <button id="answer-toggle-btn" class="answer-toggle-btn" onclick="toggleAnswer()" disabled>
+        解答例を見る
+      </button>
+      <div id="answer-display"></div>
     </div>
 
     <!-- 制限時間タイマー -->
@@ -564,20 +635,24 @@
 
   <script>
     // ★設定：使う数字の範囲と演出スピード
-    const DIGIT_MIN = 0;        // 0を含める場合は 0
-    const DIGIT_MAX = 9;        // 1桁の最大値
-    const SPIN_DURATION = 1100; // 1回ごとのルーレット回転時間（ミリ秒）
-    const PAUSE_DURATION = 500; // 数字確定後の余韻時間（ミリ秒）
+    const DIGIT_MIN = 0;
+    const DIGIT_MAX = 9;
+    const SPIN_DURATION = 1100;
+    const PAUSE_DURATION = 500;
 
     // モード別の初期制限時間（秒）
     const DEFAULT_TIMES = {
-      coop: 90,   // 協力モード：1分30秒
-      battle: 60  // バトルモード：1分
+      coop: 90,
+      battle: 60
     };
 
     let currentMode = 'coop';
     let sequenceId = 0;
     let activeSpinInterval = null;
+
+    // 解答例管理
+    let currentAnswerText = '';
+    let isAnswerVisible = false;
 
     // タイマー管理変数
     let timerSetting = 60;
@@ -593,16 +668,89 @@
       { name: 'P4', score: 0 }
     ];
 
+    // ===== Web Audio API 効果音管理 =====
+    let audioCtx = null;
+    let soundEnabled = true;
+
+    function ensureAudioContext() {
+      if (!soundEnabled) return null;
+      const AudioContextClass = window.AudioContext || window.webkitAudioContext;
+      if (!AudioContextClass) return null;
+
+      if (!audioCtx) {
+        audioCtx = new AudioContextClass();
+      }
+      if (audioCtx.state === 'suspended') {
+        audioCtx.resume().catch(() => {});
+      }
+      return audioCtx;
+    }
+
+    function playTone(freq, duration, delay = 0, type = 'sine', volume = 0.14) {
+      const ctx = ensureAudioContext();
+      if (!ctx) return;
+
+      const startTime = ctx.currentTime + delay;
+      const osc = ctx.createOscillator();
+      const gain = ctx.createGain();
+
+      osc.type = type;
+      osc.frequency.setValueAtTime(freq, startTime);
+
+      gain.gain.setValueAtTime(0.0001, startTime);
+      gain.gain.exponentialRampToValueAtTime(volume, startTime + 0.015);
+      gain.gain.exponentialRampToValueAtTime(0.0001, startTime + duration);
+
+      osc.connect(gain);
+      gain.connect(ctx.destination);
+
+      osc.start(startTime);
+      osc.stop(startTime + duration + 0.02);
+    }
+
+    function playDigitSound() {
+      playTone(587.33, 0.11, 0, 'triangle', 0.15); // D5
+    }
+
+    function playTargetSound() {
+      playTone(523.25, 0.13, 0, 'triangle', 0.16);    // C5
+      playTone(659.25, 0.13, 0.09, 'triangle', 0.16); // E5
+      playTone(783.99, 0.28, 0.18, 'sine', 0.18);     // G5
+    }
+
+    function playCountdownTickSound(sec) {
+      if (sec <= 3) {
+        playTone(1046.5, 0.11, 0, 'square', 0.08); // C6（ラスト3秒は強調）
+      } else {
+        playTone(880, 0.08, 0, 'sine', 0.12); // A5
+      }
+    }
+
+    function playTimeUpSound() {
+      playTone(261.63, 0.22, 0, 'sawtooth', 0.11);    // C4
+      playTone(196.00, 0.38, 0.24, 'sawtooth', 0.12); // G3
+    }
+
+    function toggleSound() {
+      soundEnabled = !soundEnabled;
+      const btn = document.getElementById('sound-toggle-btn');
+      btn.textContent = soundEnabled ? '音: ON' : '音: OFF';
+      btn.classList.toggle('muted', !soundEnabled);
+      if (soundEnabled) {
+        ensureAudioContext();
+        playTone(660, 0.08, 0, 'sine', 0.1);
+      }
+    }
+
     // ===== 画面切り替え =====
     function selectMode(mode) {
+      ensureAudioContext();
       currentMode = mode;
 
-      // バッジの表示更新
       const badge = document.getElementById('mode-badge');
       badge.className = `mode-badge ${mode}`;
       badge.textContent = mode === 'coop' ? '協力モード' : 'バトルモード';
 
-      // スコアボードはバトルモード時のみ表示
       const scoreboard = document.getElementById('scoreboard-panel');
       if (mode === 'battle') {
         scoreboard.classList.add('active');
@@ -611,17 +759,14 @@
         scoreboard.classList.remove('active');
       }
 
-      // モードに応じた初期制限時間をセット
       stopTimer();
       timerSetting = DEFAULT_TIMES[mode];
       remainingTime = timerSetting;
       updateTimerDisplay();
 
-      // 画面切り替え
       document.getElementById('menu-screen').classList.remove('active');
       document.getElementById('game-screen').classList.add('active');
 
-      // ルーレット開始
       startSequence();
     }
 
@@ -632,6 +777,35 @@
 
       document.getElementById('game-screen').classList.remove('active');
       document.getElementById('menu-screen').classList.add('active');
+    }
+
+    // ===== 解答例表示 =====
+    function toggleAnswer() {
+      if (!currentAnswerText) return;
+      isAnswerVisible = !isAnswerVisible;
+
+      const display = document.getElementById('answer-display');
+      const btn = document.getElementById('answer-toggle-btn');
+
+      if (isAnswerVisible) {
+        display.textContent = currentAnswerText;
+        display.classList.add('visible');
+        btn.textContent = '解答例を隠す';
+      } else {
+        display.classList.remove('visible');
+        btn.textContent = '解答例を見る';
+      }
+    }
+
+    function resetAnswerUI() {
+      currentAnswerText = '';
+      isAnswerVisible = false;
+      const display = document.getElementById('answer-display');
+      const btn = document.getElementById('answer-toggle-btn');
+      display.textContent = '';
+      display.classList.remove('visible');
+      btn.textContent = '解答例を見る';
+      btn.disabled = true;
     }
 
     // ===== スコアボード機能（2〜4人） =====
@@ -706,16 +880,24 @@
     }
 
     function startTimer() {
+      ensureAudioContext();
       if (timerInterval !== null || remainingTime <= 0) return;
 
+      if (remainingTime <= 10) {
+        playCountdownTickSound(remainingTime);
+      }
       updateTimerDisplay();
+
       timerInterval = setInterval(() => {
         remainingTime--;
         updateTimerDisplay();
 
         if (remainingTime <= 0) {
           stopTimer();
+          playTimeUpSound();
           document.getElementById('status').textContent = 'タイムアップ！';
+        } else if (remainingTime <= 10) {
+          playCountdownTickSound(remainingTime);
         }
       }, 1000);
     }
@@ -758,6 +940,7 @@
       while (true) {
         const nums = shuffle(pool).slice(0, 5);
         const ops = shuffle(baseOps);
+        const formula = `${nums[0]} ${ops[0]} ${nums[1]} ${ops[1]} ${nums[2]} ${ops[2]} ${nums[3]} ${ops[3]} ${nums[4]}`;
 
         let calcNums = [...nums];
         let calcOps = [...ops];
@@ -792,7 +975,7 @@
         }
 
         if (Number.isInteger(result) && result >= 1 && result <= 99) {
-          return { nums, target: result };
+          return { nums, target: result, formula: `${formula} = ${result}` };
         }
       }
     }
@@ -818,6 +1001,11 @@
 
           mainEl.textContent = finalVal;
           mainEl.classList.add(isTarget ? 'target-decided' : 'pop');
+          if (isTarget) {
+            playTargetSound();
+          } else {
+            playDigitSound();
+          }
           setTimeout(() => {
             if (mySeqId !== sequenceId) return;
             resolve();
@@ -839,9 +1027,11 @@
 
       document.getElementById('target-box').classList.remove('active');
       document.getElementById('target-value').textContent = '?';
+      resetAnswerUI();
     }
 
     async function startSequence() {
+      ensureAudioContext();
       const mySeqId = ++sequenceId;
       stopTimer();
       remainingTime = timerSetting;
@@ -868,6 +1058,10 @@
       const targetBox = document.getElementById('target-box');
       targetBox.classList.add('active');
       document.getElementById('target-value').textContent = puzzle.target;
+
+      currentAnswerText = puzzle.formula;
+      document.getElementById('answer-toggle-btn').disabled = false;
+
       statusEl.textContent = '抽選完了！スタートを押して解こう';
     }
   </script>
