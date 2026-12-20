@@ -5,6 +5,10 @@
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
   <title>5数字演算ルーレット</title>
   <style>
+    * {
+      box-sizing: border-box;
+    }
+
     body {
       display: flex;
       flex-direction: column;
@@ -13,43 +17,154 @@
       min-height: 100vh;
       margin: 0;
       padding: 20px;
-      box-sizing: border-box;
       font-family: 'Helvetica Neue', Arial, 'Hiragino Kaku Gothic ProN', sans-serif;
       background-color: #1e1e2f;
       color: #ffffff;
     }
 
-    #status {
+    /* 画面切り替え用の共通クラス */
+    .screen {
+      display: none;
+      flex-direction: column;
+      align-items: center;
+      width: 100%;
+      max-width: 480px;
+    }
+
+    .screen.active {
+      display: flex;
+    }
+
+    /* ===== タイトル / モード選択画面 ===== */
+    h1 {
+      font-size: 2rem;
+      margin-bottom: 10px;
+      text-align: center;
+      color: #ffffff;
+    }
+
+    .subtitle {
+      font-size: 0.95rem;
+      color: #a0a0c0;
+      margin-bottom: 40px;
+      text-align: center;
+    }
+
+    .mode-buttons {
+      display: flex;
+      flex-direction: column;
+      gap: 18px;
+      width: 100%;
+      max-width: 300px;
+    }
+
+    .mode-btn {
+      padding: 20px 24px;
       font-size: 1.3rem;
       font-weight: bold;
+      border: none;
+      border-radius: 16px;
+      cursor: pointer;
+      color: #fff;
+      transition: transform 0.15s, box-shadow 0.15s;
+      box-shadow: 0 6px 20px rgba(0, 0, 0, 0.35);
+    }
+
+    .mode-btn:hover {
+      transform: translateY(-2px);
+    }
+
+    .mode-btn:active {
+      transform: translateY(1px);
+    }
+
+    .mode-btn.coop {
+      background: linear-gradient(135deg, #00b4d8, #0077b6);
+    }
+
+    .mode-btn.battle {
+      background: linear-gradient(135deg, #ff595e, #d90429);
+    }
+
+    .mode-desc {
+      display: block;
+      font-size: 0.78rem;
+      font-weight: normal;
+      margin-top: 6px;
+      opacity: 0.9;
+    }
+
+    /* ===== ゲーム画面 ===== */
+    .top-bar {
+      width: 100%;
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      margin-bottom: 12px;
+    }
+
+    .mode-badge {
+      padding: 6px 14px;
+      border-radius: 20px;
+      font-size: 0.9rem;
+      font-weight: bold;
+    }
+
+    .mode-badge.coop {
+      background-color: #0077b6;
+    }
+
+    .mode-badge.battle {
+      background-color: #d90429;
+    }
+
+    .back-btn {
+      background: transparent;
+      border: 1px solid #555577;
+      color: #c0c0d8;
+      padding: 6px 12px;
+      border-radius: 8px;
+      cursor: pointer;
+      font-size: 0.85rem;
+    }
+
+    .back-btn:hover {
+      background-color: #2b2b40;
+      color: #ffffff;
+    }
+
+    #status {
+      font-size: 1.15rem;
+      font-weight: bold;
       color: #a0a0c0;
-      margin-bottom: 10px;
-      height: 1.6em;
+      margin-bottom: 8px;
+      height: 1.5em;
+      text-align: center;
     }
 
     /* メインのルーレット表示枠 */
     #main-roulette {
-      font-size: 6.5rem;
+      font-size: 5.5rem;
       font-weight: bold;
-      width: 220px;
-      height: 160px;
+      width: 200px;
+      height: 135px;
       display: flex;
       justify-content: center;
       align-items: center;
       background-color: #2b2b40;
       border-radius: 20px;
       box-shadow: 0 8px 25px rgba(0, 0, 0, 0.4);
-      margin: 15px 0 30px 0;
+      margin: 8px 0 20px 0;
       transition: transform 0.2s, color 0.2s, background-color 0.2s;
     }
 
     .pop {
-      transform: scale(1.1);
+      transform: scale(1.08);
       color: #4cc9f0;
     }
 
     .target-decided {
-      transform: scale(1.15);
+      transform: scale(1.12);
       color: #ffbe0b;
       background-color: #3a2e1f;
       border: 3px solid #ffbe0b;
@@ -57,20 +172,20 @@
 
     /* 5つの数字を並べるエリア */
     .slots-label {
-      font-size: 0.9rem;
+      font-size: 0.85rem;
       color: #8888aa;
-      margin-bottom: 8px;
+      margin-bottom: 6px;
     }
 
     #slots-container {
       display: flex;
       gap: 10px;
-      margin-bottom: 25px;
+      margin-bottom: 18px;
     }
 
     .slot {
       width: 52px;
-      height: 68px;
+      height: 66px;
       background-color: #2b2b40;
       border: 2px solid #444466;
       border-radius: 10px;
@@ -78,7 +193,7 @@
       flex-direction: column;
       justify-content: center;
       align-items: center;
-      font-size: 1.8rem;
+      font-size: 1.7rem;
       font-weight: bold;
       color: #555577;
       transition: all 0.3s;
@@ -103,6 +218,7 @@
       align-items: center;
       opacity: 0.3;
       transition: opacity 0.4s;
+      margin-bottom: 16px;
     }
 
     #target-box.active {
@@ -110,39 +226,298 @@
     }
 
     #target-value {
-      font-size: 2.5rem;
+      font-size: 2.3rem;
       font-weight: bold;
       color: #ffbe0b;
+    }
+
+    /* ===== タイマーエリア ===== */
+    .timer-panel {
+      width: 100%;
+      background-color: #2b2b40;
+      border-radius: 16px;
+      padding: 16px;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      box-shadow: 0 6px 20px rgba(0, 0, 0, 0.3);
+      margin-bottom: 16px;
+    }
+
+    .timer-label {
+      font-size: 0.85rem;
+      color: #a0a0c0;
+      margin-bottom: 4px;
+    }
+
+    #timer-display {
+      font-size: 2.8rem;
+      font-weight: bold;
+      font-variant-numeric: tabular-nums;
+      letter-spacing: 2px;
+      color: #ffffff;
+      margin-bottom: 12px;
+    }
+
+    #timer-display.warning {
+      color: #ff595e;
+      animation: pulse 0.8s infinite alternate;
+    }
+
+    @keyframes pulse {
+      from { opacity: 1; }
+      to { opacity: 0.45; }
+    }
+
+    .timer-adjust {
+      display: flex;
+      gap: 8px;
+      margin-bottom: 12px;
+      flex-wrap: wrap;
+      justify-content: center;
+    }
+
+    .timer-controls {
+      display: flex;
+      gap: 10px;
+      width: 100%;
+      justify-content: center;
+    }
+
+    .ctrl-btn {
+      padding: 8px 14px;
+      font-size: 0.9rem;
+      font-weight: bold;
+      border: none;
+      border-radius: 8px;
+      cursor: pointer;
+      color: #fff;
+      background-color: #444466;
+      transition: background-color 0.15s, opacity 0.15s;
+    }
+
+    .ctrl-btn:hover {
+      background-color: #55557c;
+    }
+
+    .ctrl-btn:disabled {
+      opacity: 0.4;
+      cursor: not-allowed;
+    }
+
+    .ctrl-btn.start {
+      background-color: #2ec4b6;
+      color: #0b2522;
+      flex: 1;
+      max-width: 120px;
+      padding: 10px;
+    }
+
+    .ctrl-btn.stop {
+      background-color: #ff595e;
+      flex: 1;
+      max-width: 120px;
+      padding: 10px;
+    }
+
+    .ctrl-btn.reset {
+      background-color: #5c5c8a;
+      padding: 10px 14px;
+    }
+
+    .retry-btn {
+      padding: 10px 22px;
+      font-size: 0.95rem;
+      font-weight: bold;
+      border: 2px solid #4cc9f0;
+      background-color: transparent;
+      color: #4cc9f0;
+      border-radius: 10px;
+      cursor: pointer;
+      transition: background-color 0.2s, color 0.2s;
+    }
+
+    .retry-btn:hover {
+      background-color: #4cc9f0;
+      color: #1e1e2f;
     }
   </style>
 </head>
 <body>
 
-  <div id="status">準備中...</div>
-  <div id="main-roulette">?</div>
-
-  <div class="slots-label">出た順に配置する5つの数字</div>
-  <div id="slots-container">
-    <div class="slot" id="slot-0"><span class="index">1番目</span><span class="val">-</span></div>
-    <div class="slot" id="slot-1"><span class="index">2番目</span><span class="val">-</span></div>
-    <div class="slot" id="slot-2"><span class="index">3番目</span><span class="val">-</span></div>
-    <div class="slot" id="slot-3"><span class="index">4番目</span><span class="val">-</span></div>
-    <div class="slot" id="slot-4"><span class="index">5番目</span><span class="val">-</span></div>
+  <!-- 1. モード選択画面 -->
+  <div id="menu-screen" class="screen active">
+    <h1>5数字演算ルーレット</h1>
+    <div class="subtitle">遊ぶモードを選んでください</div>
+    <div class="mode-buttons">
+      <button class="mode-btn coop" onclick="selectMode('coop')">
+        協力モード
+        <span class="mode-desc">みんなで力を合わせて答えを見つけよう</span>
+      </button>
+      <button class="mode-btn battle" onclick="selectMode('battle')">
+        バトルモード
+        <span class="mode-desc">制限時間内に誰が早く解けるか勝負！</span>
+      </button>
+    </div>
   </div>
 
-  <div id="target-box">
-    <div class="slots-label">作る数字（+ - × ÷ を各1回使用）</div>
-    <div id="target-value">?</div>
+  <!-- 2. ゲーム画面 -->
+  <div id="game-screen" class="screen">
+    <div class="top-bar">
+      <div id="mode-badge" class="mode-badge coop">協力モード</div>
+      <button class="back-btn" onclick="backToMenu()">← モード選択</button>
+    </div>
+
+    <div id="status">準備中...</div>
+    <div id="main-roulette">?</div>
+
+    <div class="slots-label">出た順に配置する5つの数字</div>
+    <div id="slots-container">
+      <div class="slot" id="slot-0"><span class="index">1番目</span><span class="val">-</span></div>
+      <div class="slot" id="slot-1"><span class="index">2番目</span><span class="val">-</span></div>
+      <div class="slot" id="slot-2"><span class="index">3番目</span><span class="val">-</span></div>
+      <div class="slot" id="slot-3"><span class="index">4番目</span><span class="val">-</span></div>
+      <div class="slot" id="slot-4"><span class="index">5番目</span><span class="val">-</span></div>
+    </div>
+
+    <div id="target-box">
+      <div class="slots-label">作る数字（+ - × ÷ を各1回使用）</div>
+      <div id="target-value">?</div>
+    </div>
+
+    <!-- 制限時間タイマー -->
+    <div class="timer-panel">
+      <div class="timer-label">制限時間</div>
+      <div id="timer-display">01:00</div>
+
+      <div class="timer-adjust">
+        <button class="ctrl-btn" onclick="adjustTime(-30)">-30秒</button>
+        <button class="ctrl-btn" onclick="adjustTime(-10)">-10秒</button>
+        <button class="ctrl-btn" onclick="adjustTime(10)">+10秒</button>
+        <button class="ctrl-btn" onclick="adjustTime(30)">+30秒</button>
+      </div>
+
+      <div class="timer-controls">
+        <button id="timer-start-btn" class="ctrl-btn start" onclick="startTimer()">スタート</button>
+        <button id="timer-stop-btn" class="ctrl-btn stop" onclick="stopTimer()">ストップ</button>
+        <button class="ctrl-btn reset" onclick="resetTimer()">リセット</button>
+      </div>
+    </div>
+
+    <button class="retry-btn" onclick="startSequence()">もう一度ルーレットを回す</button>
   </div>
 
   <script>
     // ★設定：使う数字の範囲と演出スピード
-    const DIGIT_MIN = 0;        // 0を含める場合は 0 に変更
+    const DIGIT_MIN = 0;        // 0を含める場合は 0
     const DIGIT_MAX = 9;        // 1桁の最大値
     const SPIN_DURATION = 1100; // 1回ごとのルーレット回転時間（ミリ秒）
     const PAUSE_DURATION = 500; // 数字確定後の余韻時間（ミリ秒）
 
-    // 配列をシャッフルする関数
+    // モード別の初期制限時間（秒）
+    const DEFAULT_TIMES = {
+      coop: 90,   // 協力モード：1分30秒
+      battle: 60  // バトルモード：1分
+    };
+
+    let currentMode = 'coop';
+    let sequenceId = 0;         // 途中キャンセル用ID
+    let activeSpinInterval = null;
+
+    // タイマー管理変数
+    let timerSetting = 60;      // 設定された制限時間（秒）
+    let remainingTime = 60;     // 残り時間（秒）
+    let timerInterval = null;
+
+    // ===== 画面切り替え =====
+    function selectMode(mode) {
+      currentMode = mode;
+
+      // バッジの表示更新
+      const badge = document.getElementById('mode-badge');
+      badge.className = `mode-badge ${mode}`;
+      badge.textContent = mode === 'coop' ? '協力モード' : 'バトルモード';
+
+      // モードに応じた初期制限時間をセット
+      stopTimer();
+      timerSetting = DEFAULT_TIMES[mode];
+      remainingTime = timerSetting;
+      updateTimerDisplay();
+
+      // 画面切り替え
+      document.getElementById('menu-screen').classList.remove('active');
+      document.getElementById('game-screen').classList.add('active');
+
+      // ルーレット開始
+      startSequence();
+    }
+
+    function backToMenu() {
+      sequenceId++;
+      clearInterval(activeSpinInterval);
+      stopTimer();
+
+      document.getElementById('game-screen').classList.remove('active');
+      document.getElementById('menu-screen').classList.add('active');
+    }
+
+    // ===== タイマー機能 =====
+    function formatTime(sec) {
+      const m = Math.floor(sec / 60);
+      const s = sec % 60;
+      return `${String(m).padStart(2, '0')}:${String(s).padStart(2, '0')}`;
+    }
+
+    function updateTimerDisplay() {
+      const el = document.getElementById('timer-display');
+      el.textContent = formatTime(remainingTime);
+      if (remainingTime <= 10 && remainingTime > 0 && timerInterval !== null) {
+        el.classList.add('warning');
+      } else {
+        el.classList.remove('warning');
+      }
+    }
+
+    function adjustTime(delta) {
+      // タイマー動作中は停止してから調整
+      if (timerInterval !== null) {
+        stopTimer();
+      }
+      timerSetting = Math.max(10, Math.min(300, timerSetting + delta));
+      remainingTime = timerSetting;
+      updateTimerDisplay();
+    }
+
+    function startTimer() {
+      if (timerInterval !== null || remainingTime <= 0) return;
+
+      updateTimerDisplay();
+      timerInterval = setInterval(() => {
+        remainingTime--;
+        updateTimerDisplay();
+
+        if (remainingTime <= 0) {
+          stopTimer();
+          document.getElementById('status').textContent = 'タイムアップ！';
+        }
+      }, 1000);
+    }
+
+    function stopTimer() {
+      if (timerInterval !== null) {
+        clearInterval(timerInterval);
+        timerInterval = null;
+      }
+      updateTimerDisplay();
+    }
+
+    function resetTimer() {
+      stopTimer();
+      remainingTime = timerSetting;
+      updateTimerDisplay();
+    }
+
+    // ===== パズル生成・ルーレット機能 =====
     function shuffle(array) {
       const arr = [...array];
       for (let i = arr.length - 1; i > 0; i--) {
@@ -152,7 +527,6 @@
       return arr;
     }
 
-    // 重複しない5つの数字と4つの演算子（+ - × ÷）から有効な問題セットを生成
     function generateValidPuzzle() {
       const baseOps = ['+', '-', '×', '÷'];
       const pool = [];
@@ -165,21 +539,16 @@
       }
 
       while (true) {
-        // 候補プールから重複なしで5つの数字を取り出す
         const nums = shuffle(pool).slice(0, 5);
-        // 4つの演算子をランダムに並び替え
         const ops = shuffle(baseOps);
 
-        // 式を組み立てて計算（×と÷を先に計算する通常の四則演算ルール）
         let calcNums = [...nums];
         let calcOps = [...ops];
         let validDivision = true;
 
-        // ステップ1: 掛け算・割り算を左から処理
         for (let i = 0; i < calcOps.length; i++) {
           if (calcOps[i] === '×' || calcOps[i] === '÷') {
             if (calcOps[i] === '÷') {
-              // 0除算、または割り切れない場合はやり直し
               if (calcNums[i + 1] === 0 || calcNums[i] % calcNums[i + 1] !== 0) {
                 validDivision = false;
                 break;
@@ -196,7 +565,6 @@
 
         if (!validDivision) continue;
 
-        // ステップ2: 足し算・引き算を左から処理
         let result = calcNums[0];
         for (let i = 0; i < calcOps.length; i++) {
           if (calcOps[i] === '+') {
@@ -206,62 +574,85 @@
           }
         }
 
-        // 答えが「1桁〜2桁の正の整数（1〜99）」なら採用
         if (Number.isInteger(result) && result >= 1 && result <= 99) {
           return { nums, target: result };
         }
       }
     }
 
-    // 指定した時間だけルーレットを回して確定させる関数
-    function spinRoulette(min, max, finalVal, isTarget = false) {
+    function spinRoulette(min, max, finalVal, isTarget, mySeqId) {
       return new Promise((resolve) => {
         const mainEl = document.getElementById('main-roulette');
         mainEl.classList.remove('pop', 'target-decided');
 
-        const interval = setInterval(() => {
+        clearInterval(activeSpinInterval);
+        activeSpinInterval = setInterval(() => {
+          if (mySeqId !== sequenceId) {
+            clearInterval(activeSpinInterval);
+            return;
+          }
           const rand = Math.floor(Math.random() * (max - min + 1)) + min;
           mainEl.textContent = rand;
         }, 45);
 
         setTimeout(() => {
-          clearInterval(interval);
+          clearInterval(activeSpinInterval);
+          if (mySeqId !== sequenceId) return;
+
           mainEl.textContent = finalVal;
           mainEl.classList.add(isTarget ? 'target-decided' : 'pop');
-          setTimeout(resolve, PAUSE_DURATION);
+          setTimeout(() => {
+            if (mySeqId !== sequenceId) return;
+            resolve();
+          }, PAUSE_DURATION);
         }, SPIN_DURATION);
       });
     }
 
-    // メインの進行フロー
+    function resetBoardUI() {
+      const mainEl = document.getElementById('main-roulette');
+      mainEl.textContent = '?';
+      mainEl.classList.remove('pop', 'target-decided');
+
+      for (let i = 0; i < 5; i++) {
+        const slotEl = document.getElementById(`slot-${i}`);
+        slotEl.querySelector('.val').textContent = '-';
+        slotEl.classList.remove('filled');
+      }
+
+      document.getElementById('target-box').classList.remove('active');
+      document.getElementById('target-value').textContent = '?';
+    }
+
     async function startSequence() {
+      const mySeqId = ++sequenceId;
+      stopTimer();
+      remainingTime = timerSetting;
+      updateTimerDisplay();
+      resetBoardUI();
+
       const puzzle = generateValidPuzzle();
       const statusEl = document.getElementById('status');
 
-      // 1個目〜5個目の数字を順番に抽選
       for (let i = 0; i < 5; i++) {
         statusEl.textContent = `${i + 1}個目の数字を抽選中...`;
-        await spinRoulette(DIGIT_MIN, DIGIT_MAX, puzzle.nums[i], false);
+        await spinRoulette(DIGIT_MIN, DIGIT_MAX, puzzle.nums[i], false, mySeqId);
+        if (mySeqId !== sequenceId) return;
 
-        // 下部のスロットに反映
         const slotEl = document.getElementById(`slot-${i}`);
         slotEl.querySelector('.val').textContent = puzzle.nums[i];
         slotEl.classList.add('filled');
       }
 
-      // 最後にターゲットの数字（1〜99）を抽選
       statusEl.textContent = '最後に「作る数字」を抽選中...';
-      await spinRoulette(1, 99, puzzle.target, true);
+      await spinRoulette(1, 99, puzzle.target, true, mySeqId);
+      if (mySeqId !== sequenceId) return;
 
-      // ターゲット欄にも表示して完了
       const targetBox = document.getElementById('target-box');
       targetBox.classList.add('active');
       document.getElementById('target-value').textContent = puzzle.target;
-      statusEl.textContent = '抽選完了！演算子を配置して解こう';
+      statusEl.textContent = '抽選完了！スタートを押して解こう';
     }
-
-    // ページ読み込みと同時にスタート
-    window.onload = startSequence;
   </script>
 </body>
 </html>
